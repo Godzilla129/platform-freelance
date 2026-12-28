@@ -5,10 +5,13 @@ const ROOT = __DIR__.'/..';
 function db(): PDO {
     static $pdo;
     if ($pdo) return $pdo;
-    $dsn = getenv('DB_DSN') ?: 'sqlite:'.ROOT.'/var/kampus.sqlite';
-    if (getenv('APP_ENV') === 'production' && !getenv('DB_DSN')) {
-        throw new RuntimeException('Tentukan DB_DSN untuk produksi.');
+    // DB_PATH disediakan hosting CodeIn (/data/app.db), di luar folder kode agar data aman saat deploy.
+    $file = getenv('DB_PATH') ?: ROOT.'/var/kampus.sqlite';
+    $dsn = getenv('DB_DSN') ?: 'sqlite:'.$file;
+    if (getenv('APP_ENV') === 'production' && !getenv('DB_DSN') && !getenv('DB_PATH')) {
+        throw new RuntimeException('Tentukan DB_DSN atau DB_PATH untuk produksi.');
     }
+    if (!getenv('DB_DSN') && !is_dir(dirname($file))) @mkdir(dirname($file),0700,true);
     $pdo = new PDO($dsn, getenv('DB_USER') ?: null, getenv('DB_PASSWORD') ?: null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false
@@ -16,8 +19,23 @@ function db(): PDO {
     if (str_starts_with($dsn, 'sqlite:')) {
         $pdo->exec('PRAGMA foreign_keys=ON');
         $pdo->exec('PRAGMA busy_timeout=5000');
+        if (!getenv('DB_DSN') && !$pdo->query('PRAGMA user_version')->fetchColumn()) prepareSqlite($pdo,$file);
     }
     return $pdo;
+}
+// Membuat tabel saat pertama jalan. Kunci berkas mencegah dua worker menyiapkannya bersamaan.
+function prepareSqlite(PDO $pdo, string $file): void {
+    $lock = fopen($file.'.lock','c');
+    if (!$lock || !flock($lock,LOCK_EX)) throw new RuntimeException('Database tidak bisa disiapkan.');
+    try {
+        if (!$pdo->query('PRAGMA user_version')->fetchColumn()) {
+            migrate();
+            $pdo->exec('PRAGMA user_version=1');
+        }
+    } finally {
+        flock($lock,LOCK_UN);
+        fclose($lock);
+    }
 }
 function mysqlDriver(): bool { return db()->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'; }
 function run(string $sql, array $args=[]): PDOStatement {
