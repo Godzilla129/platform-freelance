@@ -1,0 +1,9 @@
+/var/
+.env
+.env.*
+*.zip
+node_modules/
+*.log
+*.sqlite*
+.DS_Store
+Thumbs.db
