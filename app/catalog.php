@@ -24,7 +24,7 @@ $sorts=['baru'=>'Terbaru','murah'=>'Termurah','mahal'=>'Termahal'];
 $sort=isset($sorts[query('urut')])?query('urut'):'baru';
 $page=max(1,min(100000,(int)query('page')));
 $params=array_filter(['q'=>$q,'kategori'=>$cat,'min'=>$min,'max'=>$max,'tersedia'=>$available,'urut'=>$sort!=='baru'?$sort:''],fn($v)=>$v!=='' && $v!==false && $v!==0);
-$where=["s.status='approved'"];
+$where=["s.status='approved'",'u.blocked=0'];
 $args=[];
 if($saved) {
     $ids=array_slice(array_filter(array_map('intval',explode(',',strvalSafe($_COOKIE['saved']??''))),fn($v)=>$v>0),0,100);

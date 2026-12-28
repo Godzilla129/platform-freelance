@@ -28,6 +28,7 @@ php -S 127.0.0.1:8174 -t public public/index.php
 - **Klien** dapat menjelajahi beranda tanpa akun, memilih kategori, harga awal minimum dan maksimum, mengurutkan harga, menyaring ketersediaan dan melapor dari detail jasa. Ikon hati menyimpan maksimal 100 ID jasa di cookie browser selama satu tahun.
 - **Penyedia** dapat membagikan /profil/ID dan /jasa/ID. Gambar pertama menjadi sampul. Unggahan menerima JPG, PNG, atau WebP hingga 2 MB per gambar, 13 MP, maksimal 6.000 piksel per sisi. Gunakan tautan karya yang boleh dibuka publik.
 - **Admin** dapat menyetujui atau menyembunyikan jasa, menyelesaikan laporan, menambah, mengubah dan menghapus kategori yang tidak dipakai. Tinjau tautan pihak ketiga dan identitas penyedia secara manual. Pendaftaran tidak memverifikasi kepemilikan email atau status mahasiswa. Pastikan identitas pemilik akun sebelum menaikkan haknya.
+- **Admin** juga dapat membuka /pengguna untuk melihat dan mencari akun, lalu memblokir atau membuka blokirnya. Akun yang diblokir langsung keluar, tidak bisa masuk, dan jasanya tidak tampil ke publik. Data tidak dihapus. Akun admin dan contoh tidak bisa diblokir. Pada MySQL atau MariaDB, jalankan `php bin/manage.php init` lagi setelah pembaruan ini.
 - Halaman utama, detail, profil dan dashboard dirender server. JavaScript dipakai untuk dialog, favorit, galeri, berbagi dan konfirmasi. CSS dan ikon lokal tanpa CDN. Tidak ada dependensi Composer atau npm untuk menjalankan web.
 
 ## Hosting dengan MySQL atau MariaDB

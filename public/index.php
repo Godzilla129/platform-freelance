@@ -37,13 +37,13 @@ if(preg_match('~^/assets/([a-z0-9.-]+\.(?:css|js|svg|webp))$~D',$path,$m)){
 }
 if(preg_match('~^/media/([0-9a-f]{40})(/kecil)?$~D',$path,$m)){
     $col=isset($m[2])?'preview':'original';
-    $meta=one('SELECT s.status,s.user_id FROM service_media sm JOIN services s ON s.id=sm.service_id WHERE sm.media_id=?',[$m[1]]);
-    $restricted=$meta && $meta['status']!=='approved';
+    $meta=one('SELECT s.status,s.user_id,u.blocked FROM service_media sm JOIN services s ON s.id=sm.service_id JOIN users u ON u.id=s.user_id WHERE sm.media_id=?',[$m[1]]);
+    $restricted=$meta && ($meta['status']!=='approved' || $meta['blocked']);
     if($restricted){
         session_name('jk_session');
         session_start(['read_and_close'=>true,'use_strict_mode'=>1,'use_only_cookies'=>1,'cookie_secure'=>$secure,'cookie_httponly'=>1,'cookie_samesite'=>'Lax']);
         $uid=$_SESSION['uid']??0;
-        if(!$uid || ($_SESSION['last']??0)<time()-7200 || ($uid!=$meta['user_id'] && !one("SELECT id FROM users WHERE id=? AND role='admin'",[$uid]))){
+        if(!$uid || ($_SESSION['last']??0)<time()-7200 || !one("SELECT id FROM users WHERE id=? AND blocked=0 AND (id=? OR role='admin')",[$uid,$meta['user_id']])){
             http_response_code(404);exit;
         }
     }
@@ -66,9 +66,9 @@ if(isset($_SESSION['uid']) && ($_SESSION['last']??0)<time()-7200){
 $_SESSION['csrf']??=bin2hex(random_bytes(32));
 if(isset($_SESSION['uid'])){
     $_SESSION['last']=time();
-    $me=one('SELECT id,name,major,batch_year,whatsapp,bio,avatar,role FROM users WHERE id=? AND demo=0',[$_SESSION['uid']]);
+    $me=one('SELECT id,name,major,batch_year,whatsapp,bio,avatar,role FROM users WHERE id=? AND demo=0 AND blocked=0',[$_SESSION['uid']]);
 }
-if($path==='/admin' && ($me['role']??'')!=='admin') fail(403);
+if(in_array($path,['/admin','/pengguna'],true) && ($me['role']??'')!=='admin') fail(403);
 if(str_starts_with($path,'/dashboard') && !$me) go('/login','Masuk dulu untuk mengelola jasa.');
 if(in_array($path,['/register','/login'],true) && $me)go('/dashboard');
 if(preg_match('~^/dashboard/([1-9]\d{0,9})/(edit|status|hapus)$~D',$path,$m)){
@@ -78,16 +78,17 @@ if(preg_match('~^/dashboard/([1-9]\d{0,9})/(edit|status|hapus)$~D',$path,$m)){
     $view='forms';
 }elseif(preg_match('~^/jasa/([1-9]\d{0,9})$~D',$path,$m)){
     $current=service((int)$m[1]);
-    if(!$current || ($current['status']!=='approved' && ($me['id']??0)!=$current['user_id'] && ($me['role']??'')!=='admin'))fail(404);
+    if(!$current || (($current['status']!=='approved' || $current['owner_blocked']) && ($me['id']??0)!=$current['user_id'] && ($me['role']??'')!=='admin'))fail(404);
     $view='detail';
 }elseif(preg_match('~^/profil/([1-9]\d{0,9})$~D',$path,$m)){
-    $person=one('SELECT id,name,major,batch_year,bio,avatar,demo FROM users WHERE id=?',[$m[1]]);
-    if(!$person)fail(404);
+    $person=one('SELECT id,name,major,batch_year,bio,avatar,demo,blocked FROM users WHERE id=?',[$m[1]]);
+    if(!$person || ($person['blocked'] && ($me['role']??'')!=='admin'))fail(404);
     $view='detail';
 }else {
     $view=match($path){
         '/','/tersimpan'=>'catalog',
         '/dashboard','/admin'=>'dashboard',
+        '/pengguna'=>'users',
         '/login','/register','/dashboard/profil','/dashboard/tambah'=>'forms',
         '/logout'=>$method==='POST'?'forms':fail(405),
         default=>fail(404)

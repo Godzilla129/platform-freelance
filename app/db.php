@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 const ROOT = __DIR__.'/..';
+// Naikkan setiap kali migrate() berubah.
+const SCHEMA_VERSION = 2;
 function db(): PDO {
     static $pdo;
     if ($pdo) return $pdo;
@@ -19,18 +21,18 @@ function db(): PDO {
     if (str_starts_with($dsn, 'sqlite:')) {
         $pdo->exec('PRAGMA foreign_keys=ON');
         $pdo->exec('PRAGMA busy_timeout=5000');
-        if (!getenv('DB_DSN') && !$pdo->query('PRAGMA user_version')->fetchColumn()) prepareSqlite($pdo,$file);
+        if (!getenv('DB_DSN') && $pdo->query('PRAGMA user_version')->fetchColumn()<SCHEMA_VERSION) prepareSqlite($pdo,$file);
     }
     return $pdo;
 }
-// Membuat tabel saat pertama jalan. Kunci berkas mencegah dua worker menyiapkannya bersamaan.
+// Membuat atau memperbarui tabel. Kunci berkas mencegah dua worker menyiapkannya bersamaan.
 function prepareSqlite(PDO $pdo, string $file): void {
     $lock = fopen($file.'.lock','c');
     if (!$lock || !flock($lock,LOCK_EX)) throw new RuntimeException('Database tidak bisa disiapkan.');
     try {
-        if (!$pdo->query('PRAGMA user_version')->fetchColumn()) {
+        if ($pdo->query('PRAGMA user_version')->fetchColumn()<SCHEMA_VERSION) {
             migrate();
-            $pdo->exec('PRAGMA user_version=1');
+            $pdo->exec('PRAGMA user_version='.SCHEMA_VERSION);
         }
     } finally {
         flock($lock,LOCK_UN);
@@ -71,7 +73,8 @@ function migrate(): void {
         "users (id $id, name VARCHAR(70) NOT NULL, email VARCHAR(190) NOT NULL UNIQUE,
             password_hash VARCHAR(255) NOT NULL, major VARCHAR(90) NOT NULL, batch_year INT NOT NULL,
             whatsapp VARCHAR(18) NOT NULL, bio VARCHAR(500) NOT NULL DEFAULT '', avatar VARCHAR(120),
-            role VARCHAR(10) NOT NULL DEFAULT 'talent', demo INT NOT NULL DEFAULT 0, created_at INT NOT NULL)",
+            role VARCHAR(10) NOT NULL DEFAULT 'talent', demo INT NOT NULL DEFAULT 0, created_at INT NOT NULL,
+            blocked INT NOT NULL DEFAULT 0)",
         "categories (id $id, name VARCHAR(40) NOT NULL UNIQUE, slug VARCHAR(60) NOT NULL UNIQUE)",
         "services (id $id, user_id INT NOT NULL, category_id INT NOT NULL,
             title VARCHAR(100) NOT NULL, description TEXT NOT NULL, price_start INT NOT NULL, price_max INT,
@@ -90,6 +93,8 @@ function migrate(): void {
         "limits_log (bucket VARCHAR(64) PRIMARY KEY, hits INT NOT NULL, expires INT NOT NULL)",
     ];
     foreach ($tables as $table) db()->exec("CREATE TABLE IF NOT EXISTS ".$table.$suffix);
+    $columns = $mysql ? array_column(rows('SHOW COLUMNS FROM users'),'Field') : array_column(rows('PRAGMA table_info(users)'),'name');
+    if (!in_array('blocked',$columns,true)) db()->exec('ALTER TABLE users ADD COLUMN blocked INT NOT NULL DEFAULT 0');
     foreach (['public_latest'=> 'status,id','public_price'=>'status,price_start,id',
             'category_list'=>'category_id,status,id','my_services'=>'user_id,id'] as $key=>$fields) {
         if ($mysql && one("SHOW INDEX FROM services WHERE Key_name='$key'")) continue;
@@ -103,7 +108,7 @@ function migrate(): void {
 }
 
 const SERVICE_SELECT = 'SELECT s.*, c.name AS category, c.slug, u.name, u.avatar, u.major,
-    u.batch_year, u.bio, u.whatsapp, u.demo FROM services s
+    u.batch_year, u.bio, u.whatsapp, u.demo, u.blocked AS owner_blocked FROM services s
     JOIN categories c ON c.id=s.category_id JOIN users u ON u.id=s.user_id ';
 function service(int $id): ?array { return one(SERVICE_SELECT.'WHERE s.id=?',[$id]); }
 function photos(array $s): array { return json_decode($s['images']??'[]',true,flags:JSON_THROW_ON_ERROR); }

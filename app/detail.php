@@ -19,7 +19,7 @@ if($person){
 }
 $s=$current;
 $pics=photos($s);
-$public=$s['status']==='approved';
+$public=$s['status']==='approved' && !$s['owner_blocked'];
 pageStart($s['title']);
 ?>
 <div class="row space"><?=backLink()?><div class="tools"><?=favorite($s)?><?=shareButton()?></div></div>

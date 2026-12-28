@@ -58,7 +58,7 @@ if (chips && $('.chips [aria-current]')) {
   const active = $('.chips [aria-current]');
   if (active.offsetLeft + active.offsetWidth > chips.clientWidth) chips.scrollLeft = active.offsetLeft - chips.clientWidth / 2;
 }
-const search = $('input[type=search]');
+const search = $('.hero input[type=search]');
 if (search) {
   const placeholder = search.placeholder;
   const updateHint = () => { search.placeholder = window.innerWidth <= 600 ? 'Cari jasa...' : placeholder; };

@@ -46,6 +46,7 @@ function authAction(bool $register): never {
         $user=one('SELECT * FROM users WHERE email=? AND demo=0',[$email]);
         $ok=password_verify($pass,$user['password_hash']??'$2y$12$4Yz0xraNm2QqEdM4mV2d5u.8vgjFt1R2hxsztHryW46o1h/iH2Yxm');
         check($user && $ok,'Email atau kata sandi kurang tepat.');
+        check(!$user['blocked'],'Akun ini diblokir. Hubungi admin JasaKampus.');
         $id=(int)$user['id'];
     }
     session_regenerate_id(true);
@@ -152,6 +153,20 @@ function adminAction(): never {
     } else fail(400);
     go('/admin','Perubahan disimpan.');
 }
+function userAction(): never {
+    $action=field('action','Aksi',10);
+    if (!in_array($action,['block','unblock'],true)) fail(400);
+    $id=number('id','Pengguna');
+    $user=one('SELECT name,role,demo FROM users WHERE id=?',[$id]);
+    check((bool)$user,'Pengguna tidak ditemukan.');
+    if ($action==='block') {
+        check($user['role']!=='admin','Akun admin tidak bisa diblokir.');
+        check(!$user['demo'],'Akun contoh tidak bisa diblokir.');
+        run("UPDATE users SET blocked=1 WHERE id=? AND role<>'admin'",[$id]);
+    } else run('UPDATE users SET blocked=0 WHERE id=?',[$id]);
+    $back=array_filter(['q'=>mb_substr(strvalSafe($_GET['q']??''),0,100),'page'=>max(1,min(100000,(int)strvalSafe($_GET['page']??'')))],fn($v)=>$v!=='' && $v!==1);
+    go('/pengguna'.($back?'?'.http_build_query($back):''),$user['name'].($action==='block'?' sudah diblokir.':' sudah dibuka blokirnya.'));
+}
 function handlePost(string $path, ?array $me, ?array $current): never {
     if (!hash_equals($_SESSION['csrf'],strvalSafe($_POST['csrf']??''))) fail(403,'Formulir kedaluwarsa atau unggahan terlalu besar. Muat ulang halaman.');
     if ($path==='/logout') {
@@ -160,13 +175,14 @@ function handlePost(string $path, ?array $me, ?array $current): never {
         go('/');
     }
     if ($path==='/login'||$path==='/register') authAction($path==='/register');
-    if ($current && str_starts_with($path,'/jasa/') && $current['status']==='approved') {
+    if ($current && str_starts_with($path,'/jasa/') && $current['status']==='approved' && !$current['owner_blocked']) {
         rate('report',5);
         run('INSERT INTO reports(service_id,reason,created_at) VALUES (?,?,?)',[$current['id'],field('reason','Alasan laporan',500,10),time()]);
         go($path,'Laporan dikirim untuk diperiksa admin.');
     }
     if (!$me) fail(403);
     if ($path==='/admin' && $me['role']==='admin') adminAction();
+    if ($path==='/pengguna' && $me['role']==='admin') userAction();
     rate('write',60);
     if ($path==='/dashboard/profil') saveProfile($me);
     if ($path==='/dashboard/tambah') saveService($me,null);

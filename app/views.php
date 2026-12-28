@@ -61,7 +61,7 @@ function pageStart(string $title): void {
     <?php if($me): ?>
         <details class="account"><summary><?=avatar($me,32)?><span>Dashboard</span><?=icon('down',16)?></summary>
         <div class="menu"><a href="/dashboard">Jasa saya</a><a href="/dashboard/profil">Edit profil</a>
-        <?php if($me['role']==='admin'):?><a href="/admin">Moderasi</a><?php endif?>
+        <?php if($me['role']==='admin'):?><a href="/admin">Moderasi</a><a href="/pengguna">Pengguna</a><?php endif?>
         <form action="/logout" method="post"><?=csrf()?><button>Keluar</button></form></div></details>
         <a class="btn primary" href="/dashboard/tambah"><?=icon('plus',18)?> Buka Jasa</a>
     <?php else:?>
@@ -104,6 +104,7 @@ function cards(array $list): void { ?>
 function shareButton(): string {return '<button type="button" class="btn share">'.icon('share',17).' Bagikan</button>';}
 function backLink(): string {return '<a class="back" href="/">'.icon('back',18).' Jelajahi jasa</a>';}
 function badge(array $s): string {
+    if (!empty($s['owner_blocked'])) return '<span class="badge hidden">Pemilik diblokir</span>';
     $status=$s['status'];
     $label=['pending'=>'Menunggu persetujuan','hidden'=>'Disembunyikan','approved'=>'Tayang'][$status];
     return '<span class="badge '.$status.'">'.$label.'</span>';

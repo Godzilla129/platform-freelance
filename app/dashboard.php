@@ -8,7 +8,7 @@ pageStart($admin?'Moderasi':'Dashboard');
 ?>
 <div class="row space flexwrap"><h1><?=$admin?'Moderasi':'Dashboard'?></h1>
 <div class="tools flexwrap">
-<?php if($admin):?><a href="/dashboard">Dashboard</a>
+<?php if($admin):?><a href="/pengguna" class="btn"><?=icon('user',18)?> Pengguna</a><a href="/dashboard">Dashboard</a>
 <?php else:?>
 <?php if($me['role']==='admin'):?><a href="/admin" class="btn">Moderasi</a><?php endif?>
 <a href="/profil/<?=$me['id']?>" class="btn">Profil publik</a>
